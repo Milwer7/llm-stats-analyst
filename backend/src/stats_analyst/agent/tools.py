@@ -12,6 +12,7 @@ import pandas as pd
 from stats_analyst import stats
 from stats_analyst.datasets import profile_column, profile_dataset
 from stats_analyst.llm import ToolSpec
+from stats_analyst.stats.power import ALTERNATIVES, DESIGNS, SOLVE_FOR
 from stats_analyst.stats.validation import StatisticalInputError
 
 ToolHandler = Callable[[pd.DataFrame, dict[str, Any]], dict[str, Any]]
@@ -36,6 +37,15 @@ def _str(description: str) -> dict[str, str]:
 class Tool:
     spec: ToolSpec
     handler: ToolHandler
+
+
+def _num(description: str) -> dict[str, str]:
+    return {"type": "number", "description": description}
+
+
+def _power(_: pd.DataFrame, args: dict[str, Any]) -> dict[str, Any]:
+    # Planning does not read the dataset; baselines and SDs come from other tools' outputs.
+    return stats.power_analysis(**args).to_dict()
 
 
 def _test(func: Callable[..., stats.TestResult]) -> ToolHandler:
@@ -168,6 +178,50 @@ TOOLS: dict[str, Tool] = {
                 ),
             ),
             _test(stats.correlation),
+        ),
+        Tool(
+            ToolSpec(
+                name="power_analysis",
+                description="Plan an experiment or judge its sensitivity: solve for the sample "
+                "size, the power, or the minimum detectable effect (mde) of a two-means t-test, "
+                "a two-proportions z-test or a one-way ANOVA. Give the other two quantities. "
+                "Never use it to compute 'observed power' from a finished test's effect.",
+                parameters=_schema(
+                    {
+                        "design": {"type": "string", "enum": list(DESIGNS)},
+                        "solve_for": {
+                            "type": "string",
+                            "enum": list(SOLVE_FOR),
+                            "description": "Unknown to solve for, default sample_size.",
+                        },
+                        "alpha": _ALPHA,
+                        "power": _num("Target power, default 0.8. Omit when solve_for=power."),
+                        "alternative": {
+                            "type": "string",
+                            "enum": list(ALTERNATIVES),
+                            "description": "Default two-sided.",
+                        },
+                        "n_per_group": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "description": "Size of the first (control) group. Required when "
+                            "solve_for is power or mde.",
+                        },
+                        "ratio": _num("n_group_2 / n_group_1, default 1."),
+                        "effect_size": _num("Cohen's d (two_means) or Cohen's f (anova)."),
+                        "mean_difference": _num("two_means: raw difference to detect."),
+                        "std_dev": _num("two_means: outcome standard deviation."),
+                        "baseline_rate": _num("two_proportions: control rate in (0, 1)."),
+                        "target_rate": _num("two_proportions: treatment rate to detect."),
+                        "absolute_lift": _num("two_proportions: e.g. 0.02 for +2 points."),
+                        "relative_lift": _num("two_proportions: e.g. 0.1 for +10%."),
+                        "k_groups": {"type": "integer", "minimum": 2, "description": "anova."},
+                        "eta_squared": _num("anova: alternative to effect_size."),
+                    },
+                    ["design"],
+                ),
+            ),
+            _power,
         ),
     ]
 }

@@ -50,3 +50,20 @@ def test_run_tool_rejects_unknown_tools_and_arguments(experiment: pd.DataFrame) 
     assert run_tool("drop_table", {}, experiment).is_error
     outcome = run_tool("describe_dataset", {"sql": "x"}, experiment)
     assert outcome.is_error and "Unexpected" in outcome.output["error"]
+
+
+def test_power_tool_plans_from_a_baseline_and_reports_bad_arguments(
+    experiment: pd.DataFrame,
+) -> None:
+    outcome = run_tool(
+        "power_analysis",
+        {"design": "two_proportions", "baseline_rate": 0.1, "relative_lift": 0.2},
+        experiment,
+    )
+    assert not outcome.is_error
+    assert outcome.output["sample_size"]["group_1"] > 0
+
+    missing_lift = run_tool(
+        "power_analysis", {"design": "two_proportions", "baseline_rate": 0.1}, experiment
+    )
+    assert missing_lift.is_error and "relative_lift" in missing_lift.output["error"]

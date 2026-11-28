@@ -14,11 +14,15 @@ from stats_analyst.api.schemas import (
     AnalyzeResponse,
     DatasetResponse,
     HealthResponse,
+    PowerRequest,
+    PowerResponse,
 )
 from stats_analyst.config import Settings, get_settings
 from stats_analyst.datasets import Dataset, DatasetNotFoundError, DatasetStore, profile_dataset
 from stats_analyst.datasets.store import DatasetParseError
 from stats_analyst.llm import LLMClient, LLMError
+from stats_analyst.stats import power_analysis
+from stats_analyst.stats.validation import StatisticalInputError
 
 router = APIRouter(prefix="/api")
 
@@ -68,6 +72,16 @@ async def analyze(
     except LLMError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     return AnalyzeResponse.model_validate(asdict(result))
+
+
+@router.post("/power")
+def power(request: PowerRequest) -> PowerResponse:
+    """Deterministic power and sample-size calculator; needs neither a dataset nor an LLM."""
+    try:
+        result = power_analysis(**request.model_dump(exclude_none=True))
+    except StatisticalInputError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return PowerResponse.model_validate(result.to_dict())
 
 
 def _get_or_404(store: DatasetStore, dataset_id: str) -> Dataset:

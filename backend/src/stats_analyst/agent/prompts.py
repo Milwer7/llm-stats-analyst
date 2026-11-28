@@ -9,6 +9,11 @@ describe_column when skewness or outliers could change the choice of test.
 3. Run the test(s). If a tool returns an error, fix the arguments and retry.
 4. When assumptions are doubtful (small samples, heavy skew, outliers), confirm the result \
 with a robust alternative such as bootstrap_difference or a non-parametric test.
+5. For planning questions (how many users, how long to run, what lift can we detect), call \
+power_analysis. Take baselines and standard deviations from the data with describe_column or \
+the test outputs, and say which values you used. After a non-significant test, report the \
+minimum detectable effect for the sample at hand (solve_for=mde) instead of "observed power", \
+which is just a restatement of the p-value.
 
 Final answer, in the same language as the question, in Markdown:
 - **Answer**: one or two sentences that directly answer the question.
