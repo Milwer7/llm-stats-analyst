@@ -11,9 +11,27 @@ import pandas as pd
 
 from stats_analyst import stats
 from stats_analyst.datasets import profile_column, profile_dataset
-from stats_analyst.llm import ToolSpec
 from stats_analyst.stats.power import ALTERNATIVES, DESIGNS, SOLVE_FOR
 from stats_analyst.stats.validation import StatisticalInputError
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    description: str
+    parameters: dict[str, Any]  # JSON Schema of the arguments object
+
+    def to_openai(self) -> dict[str, Any]:
+        """OpenAI-style function schema, accepted by every LangChain chat model."""
+        return {
+            "type": "function",
+            "function": {
+                "name": self.name,
+                "description": self.description,
+                "parameters": self.parameters,
+            },
+        }
+
 
 ToolHandler = Callable[[pd.DataFrame, dict[str, Any]], dict[str, Any]]
 

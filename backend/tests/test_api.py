@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from stats_analyst.api.dependencies import get_llm, get_store
 from stats_analyst.datasets import DatasetStore
 from stats_analyst.main import create_app
-from tests.fakes import ScriptedLLM, final_turn, tool_turn
+from tests.fakes import ScriptedChatModel, configured, final_turn, scripted, tool_turn
 
 CSV = b"group,value\n" + b"".join(
     f"{'a' if i % 2 else 'b'},{i % 7 + (i % 2) * 3}\n".encode() for i in range(80)
@@ -16,8 +16,8 @@ CSV = b"group,value\n" + b"".join(
 
 
 @pytest.fixture
-def llm() -> ScriptedLLM:
-    return ScriptedLLM(
+def llm() -> ScriptedChatModel:
+    return scripted(
         [
             tool_turn(
                 "compare_means",
@@ -32,11 +32,11 @@ def llm() -> ScriptedLLM:
 
 
 @pytest.fixture
-def client(llm: ScriptedLLM) -> Iterator[TestClient]:
+def client(llm: ScriptedChatModel) -> Iterator[TestClient]:
     app = create_app()
     store = DatasetStore()
     app.dependency_overrides[get_store] = lambda: store
-    app.dependency_overrides[get_llm] = lambda: llm
+    app.dependency_overrides[get_llm] = lambda: configured(llm)
     with TestClient(app) as test_client:
         yield test_client
 
