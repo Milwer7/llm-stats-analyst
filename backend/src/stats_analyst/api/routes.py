@@ -20,14 +20,14 @@ from stats_analyst.api.schemas import (
 from stats_analyst.config import Settings, get_settings
 from stats_analyst.datasets import Dataset, DatasetNotFoundError, DatasetStore, profile_dataset
 from stats_analyst.datasets.store import DatasetParseError
-from stats_analyst.llm import LLMClient, LLMError
+from stats_analyst.llm import ConfiguredModel, LLMError
 from stats_analyst.stats import power_analysis
 from stats_analyst.stats.validation import StatisticalInputError
 
 router = APIRouter(prefix="/api")
 
 StoreDep = Annotated[DatasetStore, Depends(get_store)]
-LLMDep = Annotated[LLMClient, Depends(get_llm)]
+LLMDep = Annotated[ConfiguredModel, Depends(get_llm)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 _PREVIEW_ROWS = 10
