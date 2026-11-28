@@ -35,7 +35,7 @@ flowchart LR
     LLM -.->|LLM_PROVIDER=ollama| Ollama[Ollama, local]
     LLM -.->|LLM_PROVIDER=anthropic| Claude[Claude API]
     Agent -->|validated calls| Tools[Statistical tools]
-    Tools --> Stats[stats package: scipy / numpy]
+    Tools --> Stats[stats package: scipy / numpy / statsmodels]
 ```
 
 | Layer | Path | Responsibility |
@@ -58,6 +58,26 @@ flowchart LR
 | `bootstrap_difference` | Skewed data: bootstrap CI for mean/median difference + permutation p-value |
 | `chi_square_independence` | Two categorical columns, with Cramér's V |
 | `correlation` | Pearson or Spearman, with CI |
+| `power_analysis` | Plan or audit an experiment: sample size, power or minimum detectable effect for two means, two proportions or one-way ANOVA |
+
+### Power analysis and sample size
+
+Planning questions ("how many users per variant do we need to detect a 10% relative lift?") go
+through `power_analysis`, which wraps `statsmodels.stats.power` and solves for exactly one of
+sample size, power or minimum detectable effect (MDE):
+
+| Design | Effect size | Engine |
+| --- | --- | --- |
+| `two_means` | Cohen's d, or a raw mean difference plus SD | Noncentral t (`TTestIndPower`) |
+| `two_proportions` | Cohen's h from a baseline rate plus target rate, absolute or relative lift | Normal approximation on the arcsine scale (`NormalIndPower`) |
+| `anova` | Cohen's f, or eta² | Noncentral F (`FTestAnovaPower`) |
+
+Defaults are alpha = 0.05, power = 0.8 and a two-sided alternative, matching the tests the agent
+runs. One-sided plans are allowed but flagged, and sample sizes are rounded up with the
+achieved power reported at the rounded n. After a non-significant result the agent reports the
+MDE of the sample at hand rather than "observed power", which is only a restatement of the
+p-value. The same calculator is available without a dataset or an LLM through `POST /api/power`
+and the **Plan an experiment** tab of the UI.
 
 ## Quick start
 
@@ -129,6 +149,7 @@ All settings are environment variables (or `backend/.env`).
 | `POST` | `/api/datasets` | Upload a CSV (multipart `file`); returns id, profile and preview |
 | `GET` | `/api/datasets/{id}` | Profile and preview of an uploaded dataset |
 | `POST` | `/api/datasets/{id}/analyze` | `{"question": "..."}` → answer, tool trace, tokens, latency |
+| `POST` | `/api/power` | `{"design": "two_proportions", "baseline_rate": 0.1, "relative_lift": 0.1}` → sample size, power or MDE |
 
 Interactive docs at http://localhost:8000/docs.
 
@@ -146,7 +167,7 @@ key and runs in a few seconds.
 ## Roadmap
 
 - [ ] Evaluation set of questions with expected test choices, scored per provider
-- [ ] Power analysis and sample-size calculator tool
+- [x] Power analysis and sample-size calculator tool
 - [ ] Multiple-testing correction when the agent runs several tests
 - [ ] Streaming the agent trace to the UI
 - [ ] Persistent dataset storage
