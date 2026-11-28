@@ -71,3 +71,17 @@ def test_unknown_dataset_returns_404(client: TestClient) -> None:
 def test_invalid_csv_returns_422(client: TestClient) -> None:
     response = client.post("/api/datasets", files={"file": ("x.csv", b"", "text/csv")})
     assert response.status_code == 422
+
+
+def test_power_calculator_needs_no_dataset(client: TestClient) -> None:
+    response = client.post("/api/power", json={"design": "two_means", "effect_size": 0.5})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sample_size"]["group_1"] == 64
+    assert body["power"] == 0.8
+
+
+def test_power_calculator_rejects_inconsistent_inputs(client: TestClient) -> None:
+    response = client.post("/api/power", json={"design": "anova", "effect_size": 0.25})
+    assert response.status_code == 422
+    assert "k_groups" in response.json()["detail"]
