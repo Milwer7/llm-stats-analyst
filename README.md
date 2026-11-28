@@ -21,8 +21,8 @@ estimate numbers in its head. This project takes the opposite approach:
   Mann-Whitney U; the prompt asks the agent to confirm doubtful results with a bootstrap.
 - **Effect sizes and intervals, not just p-values.** Every result carries Cohen's d / h,
   Cramér's V, rank-biserial or lift, plus confidence intervals and warnings.
-- **Provider-agnostic.** Runs fully local and free with [Ollama](https://ollama.com), or with the
-  Claude API by changing one environment variable.
+- **Provider-agnostic.** Built on LangChain and LangGraph. Runs fully local and free with
+  [Ollama](https://ollama.com), or with the Claude API by changing one environment variable.
 
 ## Architecture
 
@@ -30,10 +30,10 @@ estimate numbers in its head. This project takes the opposite approach:
 flowchart LR
     UI[React + Vite] -->|upload CSV / ask| API[FastAPI]
     API --> Store[(In-memory datasets)]
-    API --> Agent[Agent loop]
-    Agent <-->|chat + tool calls| LLM{{LLM client}}
-    LLM -.->|LLM_PROVIDER=ollama| Ollama[Ollama, local]
-    LLM -.->|LLM_PROVIDER=anthropic| Claude[Claude API]
+    API --> Agent[LangGraph agent]
+    Agent <-->|messages + tool calls| LLM{{LangChain chat model}}
+    LLM -.->|LLM_PROVIDER=ollama| Ollama[ChatOllama, local]
+    LLM -.->|LLM_PROVIDER=anthropic| Claude[ChatAnthropic, Claude API]
     Agent -->|validated calls| Tools[Statistical tools]
     Tools --> Stats[stats package: scipy / numpy / statsmodels]
 ```
@@ -42,8 +42,8 @@ flowchart LR
 | --- | --- | --- |
 | Statistics | `backend/src/stats_analyst/stats` | Pure functions returning a `TestResult`. No LLM or web code. |
 | Tools | `backend/src/stats_analyst/agent/tools.py` | JSON schemas + argument checks wrapping the statistics. |
-| Agent | `backend/src/stats_analyst/agent/analyst.py` | Plan → call tools → feed results back → final answer, with a step limit. |
-| LLM | `backend/src/stats_analyst/llm` | Provider-neutral `LLMClient` protocol, Ollama and Claude adapters. |
+| Agent | `backend/src/stats_analyst/agent/graph.py`, `analyst.py` | LangGraph state machine: model → tools → model … → final answer, with a step limit; the run's messages become the answer, tool trace and token usage. |
+| LLM | `backend/src/stats_analyst/llm` | Provider switch returning a LangChain `BaseChatModel` (`ChatOllama` or `ChatAnthropic`) and provider error translation. |
 | API | `backend/src/stats_analyst/api` | Upload, profile and analyze endpoints. |
 | UI | `frontend/src` | Upload, data preview, questions, answer and an inspectable tool trace. |
 
@@ -78,6 +78,26 @@ achieved power reported at the rounded n. After a non-significant result the age
 MDE of the sample at hand rather than "observed power", which is only a restatement of the
 p-value. The same calculator is available without a dataset or an LLM through `POST /api/power`
 and the **Plan an experiment** tab of the UI.
+
+### Agent graph
+
+```mermaid
+flowchart LR
+    S((START)) --> M[model]
+    M -->|tool calls| T[tools]
+    M -->|final answer| E((END))
+    T -->|turns left| M
+    T -->|step limit| E
+```
+
+The graph is written with `StateGraph` instead of a prebuilt ReAct agent so the step limit,
+the dataset binding (passed per run through `config["configurable"]`) and the error handling
+stay explicit and unit-testable. Tool results go back as `ToolMessage`s with
+`status="error"` when the arguments were invalid, so the model can correct itself, and the
+structured output rides along as the message `artifact` for the UI trace.
+
+> A version of this project that talks to the Ollama and Claude SDKs directly, without
+> LangChain, lives on the [`direct-anthropic-api`](https://github.com/Milwer7/llm-stats-analyst/tree/direct-anthropic-api) branch.
 
 ## Quick start
 
@@ -156,12 +176,12 @@ Interactive docs at http://localhost:8000/docs.
 ## Development
 
 ```bash
-make test     # pytest: statistics checked against scipy, agent loop with a scripted fake LLM, API
+make test     # pytest: statistics checked against scipy, agent graph with a scripted chat model, API
 make lint     # ruff, mypy --strict, oxlint
 make check    # everything above + frontend build
 ```
 
-The agent is tested with a scripted fake LLM, so the test suite needs neither Ollama nor an API
+The agent graph is tested with a scripted LangChain chat model, so the test suite needs neither Ollama nor an API
 key and runs in a few seconds.
 
 ## Roadmap
