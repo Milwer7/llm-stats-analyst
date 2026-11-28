@@ -5,6 +5,7 @@ const EXAMPLES = [
   'Is the order value different between variants? The data looks skewed.',
   'Does conversion depend on the device?',
   'Is session length correlated with order value?',
+  'How many users per variant would a follow-up test need to detect a 10% relative lift in conversion?',
 ]
 
 interface Props {
