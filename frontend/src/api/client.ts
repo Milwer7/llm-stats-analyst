@@ -1,4 +1,4 @@
-import type { AnalysisResult, Dataset, Health } from './types'
+import type { AnalysisResult, Dataset, Health, PowerRequest, PowerResult } from './types'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, init)
@@ -23,5 +23,12 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question }),
+    }),
+
+  power: (payload: PowerRequest) =>
+    request<PowerResult>('/power', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     }),
 }

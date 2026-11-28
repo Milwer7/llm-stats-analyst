@@ -45,3 +45,36 @@ export interface Health {
   provider: string
   model: string
 }
+
+export type PowerDesign = 'two_means' | 'two_proportions' | 'anova'
+export type PowerSolveFor = 'sample_size' | 'power' | 'mde'
+
+export interface PowerRequest {
+  design: PowerDesign
+  solve_for: PowerSolveFor
+  alpha: number
+  power?: number
+  alternative: 'two-sided' | 'one-sided'
+  n_per_group?: number
+  ratio?: number
+  effect_size?: number
+  mean_difference?: number
+  std_dev?: number
+  baseline_rate?: number
+  absolute_lift?: number
+  relative_lift?: number
+  k_groups?: number
+}
+
+export interface PowerResult {
+  design: PowerDesign
+  solve_for: PowerSolveFor
+  method: string
+  alpha: number
+  power: number
+  alternative: string
+  effect_size: Record<string, number | null>
+  sample_size: Record<string, number>
+  assumptions: string[]
+  warnings: string[]
+}

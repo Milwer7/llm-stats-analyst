@@ -28,12 +28,16 @@ export function AnalysisView({ result }: { result: AnalysisResult }) {
 
 function StepItem({ step }: { step: AnalysisStep }) {
   const pValue = step.output.p_value
+  const sampleSize = step.output.sample_size as Record<string, number> | undefined
   return (
     <li className={step.is_error ? 'step error' : 'step'}>
       <details>
         <summary>
           <code>{step.tool}</code>
           {typeof pValue === 'number' && <span className="pill">p = {formatP(pValue)}</span>}
+          {sampleSize?.total !== undefined && (
+            <span className="pill">n = {sampleSize.total.toLocaleString()}</span>
+          )}
           {step.is_error && <span className="pill danger">error, retried</span>}
         </summary>
         <pre>{JSON.stringify({ arguments: step.arguments, output: step.output }, null, 2)}</pre>
