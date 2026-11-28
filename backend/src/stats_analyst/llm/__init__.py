@@ -1,12 +1,4 @@
-from stats_analyst.llm.base import ChatMessage, LLMClient, LLMError, LLMResponse, ToolCall, ToolSpec
-from stats_analyst.llm.factory import create_llm_client
+from stats_analyst.llm.errors import LLMError, to_llm_error
+from stats_analyst.llm.factory import ConfiguredModel, create_chat_model
 
-__all__ = [
-    "ChatMessage",
-    "LLMClient",
-    "LLMError",
-    "LLMResponse",
-    "ToolCall",
-    "ToolSpec",
-    "create_llm_client",
-]
+__all__ = ["ConfiguredModel", "LLMError", "create_chat_model", "to_llm_error"]
